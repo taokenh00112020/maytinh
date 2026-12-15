@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quản Lý Thiết Bị Máy Tính</title>
-  <!-- Import Supabase SDK -->
+  <title>Quản Lý Thiết Bị Máy Tính + Google Drive</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
+      --success: #16a34a;
       --danger: #dc2626;
       --warning: #d97706;
       --bg: #f1f5f9;
@@ -22,7 +22,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
 
-    /* Header */
     header {
       background: var(--card);
       padding: 14px 20px;
@@ -34,11 +33,10 @@
       top: 0;
       z-index: 100;
     }
-    header h1 { font-size: 1.2rem; color: var(--primary); }
+    header h1 { font-size: 1.15rem; color: var(--primary); }
     .user-info { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
     .user-info img { width: 32px; height: 32px; border-radius: 50%; }
 
-    /* Buttons */
     button {
       cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px;
       font-weight: 600; font-size: 0.95rem; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -51,19 +49,23 @@
     .btn-danger { background: #fee2e2; color: var(--danger); padding: 6px 12px; font-size: 0.85rem; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    /* Login Screen */
     #login-screen {
-      max-width: 400px; margin: 100px auto; background: var(--card);
+      max-width: 420px; margin: 100px auto; background: var(--card);
       padding: 32px; border-radius: 16px; text-align: center;
       box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     }
     #login-screen h2 { margin-bottom: 10px; }
     #login-screen p { color: var(--muted); margin-bottom: 24px; font-size: 0.95rem; }
 
-    /* Main Container */
     .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
 
-    /* Form Box */
+    .drive-banner {
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      padding: 10px 14px; border-radius: 10px; margin-bottom: 18px;
+      font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .drive-banner.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
     .form-card {
       background: var(--card); padding: 20px; border-radius: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 28px;
@@ -79,7 +81,6 @@
     }
     input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 
-    /* Upload & Camera buttons */
     .media-actions { display: flex; gap: 10px; flex-wrap: wrap; }
     .file-btn {
       background: #eff6ff; color: var(--primary); border: 1px dashed var(--primary);
@@ -94,11 +95,9 @@
       font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
 
-    /* Search & Filter bar */
     .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
     .toolbar input { flex: 1; min-width: 200px; background: var(--card); }
 
-    /* Computer List Grid (Responsive Desktop & Mobile) */
     .device-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -128,14 +127,12 @@
     .date-text { font-size: 0.78rem; color: var(--muted); }
     .card-actions { display: flex; gap: 8px; }
 
-    /* Image Lightbox Modal */
     #lightbox {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
       z-index: 999; align-items: center; justify-content: center; padding: 20px;
     }
     #lightbox img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
 
-    /* Responsive Mobile */
     @media (max-width: 640px) {
       .form-grid { grid-template-columns: 1fr; }
       header h1 { font-size: 1rem; }
@@ -148,13 +145,13 @@
   <!-- Màn hình đăng nhập -->
   <div id="login-screen">
     <h2>💻 Quản Lý Máy Tính</h2>
-    <p>Đăng nhập bằng tài khoản Google để đồng bộ và quản lý danh sách thiết bị của bạn.</p>
+    <p>Đăng nhập bằng Google để lưu dữ liệu và tự động đồng bộ thư mục lên Google Drive.</p>
     <button class="btn-primary" style="width: 100%;" onclick="signInWithGoogle()">
       Đăng nhập với Google
     </button>
   </div>
 
-  <!-- Giao diện chính sau khi đăng nhập -->
+  <!-- Giao diện chính -->
   <div id="app-screen" style="display: none;">
     <header>
       <h1>💻 Quản Lý Máy Tính</h1>
@@ -166,6 +163,11 @@
     </header>
 
     <div class="container">
+      <!-- Trạng thái kết nối Google Drive -->
+      <div id="drive-status" class="drive-banner">
+        <span>☁️ <strong>Google Drive:</strong> Đã sẵn sàng đồng bộ tự động theo từng dòng máy.</span>
+      </div>
+
       <!-- Form Thêm / Sửa -->
       <div class="form-card">
         <h2 id="form-title">➕ Thêm máy tính mới</h2>
@@ -195,26 +197,24 @@
             <div class="form-group full">
               <label>Ảnh thông số / Tem máy (Chọn nhiều ảnh hoặc chụp trực tiếp)</label>
               <div class="media-actions">
-                <!-- Chọn nhiều ảnh từ thư viện -->
                 <label class="file-btn">
                   🖼️ Chọn ảnh từ máy
                   <input type="file" id="gallery-input" accept="image/*" multiple hidden />
                 </label>
 
-                <!-- Mở camera trực tiếp trên điện thoại / webcam -->
                 <label class="file-btn">
                   📷 Chụp ảnh Camera
                   <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
                 </label>
               </div>
-              <!-- Khu vực xem trước ảnh -->
               <div class="preview-list" id="preview-list"></div>
             </div>
           </div>
 
-          <div style="display: flex; gap: 10px; margin-top: 8px;">
-            <button type="submit" class="btn-primary" id="submit-btn">Lưu thông tin</button>
+          <div style="display: flex; gap: 10px; margin-top: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="submit" class="btn-primary" id="submit-btn">Lưu & Đồng bộ Drive</button>
             <button type="button" class="btn-outline" id="cancel-edit-btn" style="display: none;" onclick="resetForm()">Hủy sửa</button>
+            <span id="sync-progress" style="font-size: 0.88rem; color: var(--primary); font-weight: 500;"></span>
           </div>
         </form>
       </div>
@@ -242,37 +242,53 @@
     const SUPABASE_URL = 'https://ftjryikmymoapkjzvcgy.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_AyDCOqplHWQeCPBwUC72sg_UuBc5Zrb';
     const BUCKET_NAME = 'computer-images';
+    const ROOT_DRIVE_FOLDER = 'Quản Lý Máy Tính';
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Biến toàn cục
     let currentUser = null;
+    let googleAccessToken = null;
     let allComputers = [];
-    let existingImageUrls = []; // Ảnh cũ đã lưu trên Supabase (khi Sửa)
-    let selectedNewFiles = [];  // File ảnh mới chọn từ máy hoặc chụp từ camera
+    let existingImageUrls = [];
+    let selectedNewFiles = [];
 
     // =========================================================
-    // 2. XÁC THỰC GOOGLE (AUTH)
+    // 2. XÁC THỰC GOOGLE & XIN QUYỀN GOOGLE DRIVE
     // =========================================================
     async function signInWithGoogle() {
       const { error } = await supabaseClient.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.origin + window.location.pathname
+          redirectTo: window.location.origin + window.location.pathname,
+          scopes: 'https://www.googleapis.com/auth/drive.file',
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent'
+          }
         }
       });
       if (error) alert('Lỗi đăng nhập: ' + error.message);
     }
 
     async function signOut() {
+      localStorage.removeItem('google_provider_token');
       await supabaseClient.auth.signOut();
       window.location.reload();
     }
 
-    // Lắng nghe trạng thái đăng nhập
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (session && session.user) {
         currentUser = session.user;
+
+        // Lưu provider_token khi vừa đăng nhập Google xong
+        if (session.provider_token) {
+          googleAccessToken = session.provider_token;
+          localStorage.setItem('google_provider_token', session.provider_token);
+        } else {
+          googleAccessToken = localStorage.getItem('google_provider_token');
+        }
+
+        updateDriveBanner();
         document.getElementById('login-screen').style.display = 'none';
         document.getElementById('app-screen').style.display = 'block';
         document.getElementById('user-email').textContent = currentUser.email;
@@ -284,8 +300,131 @@
       }
     });
 
+    function updateDriveBanner() {
+      const banner = document.getElementById('drive-status');
+      if (googleAccessToken) {
+        banner.className = 'drive-banner';
+        banner.innerHTML = `<span>☁️ <strong>Google Drive:</strong> Sẵn sàng đồng bộ vào thư mục <code>${ROOT_DRIVE_FOLDER} / [Dòng máy] / [Tên người dùng]</code>.</span>`;
+      } else {
+        banner.className = 'drive-banner warn';
+        banner.innerHTML = `
+          <span>⚠️ Phiên Google Drive đã hết hạn. Dữ liệu vẫn lưu vào Supabase nhưng chưa đẩy lên Drive.</span>
+          <button class="btn-warning" onclick="signInWithGoogle()">Kết nối lại Drive</button>
+        `;
+      }
+    }
+
     // =========================================================
-    // 3. XỬ LÝ CHỌN ẢNH & CHỤP CAMERA
+    // 3. GOOGLE DRIVE API: TẠO THƯ MỤC & UPLOAD FILE
+    // =========================================================
+    async function getOrCreateDriveFolder(folderName, parentId = null) {
+      // Tìm xem thư mục đã tồn tại chưa
+      let query = `name = '${folderName.replace(/'/g, "\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+      if (parentId) {
+        query += ` and '${parentId}' in parents`;
+      }
+
+      const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name)`, {
+        headers: { Authorization: `Bearer ${googleAccessToken}` }
+      });
+
+      if (searchRes.status === 401) {
+        googleAccessToken = null;
+        localStorage.removeItem('google_provider_token');
+        updateDriveBanner();
+        throw new Error('Token Google Drive hết hạn. Hãy bấm "Kết nối lại Drive".');
+      }
+
+      const searchData = await searchRes.json();
+      if (searchData.files && searchData.files.length > 0) {
+        return searchData.files[0].id;
+      }
+
+      // Nếu chưa có thì tạo thư mục mới
+      const metadata = {
+        name: folderName,
+        mimeType: 'application/vnd.google-apps.folder'
+      };
+      if (parentId) metadata.parents = [parentId];
+
+      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${googleAccessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(metadata)
+      });
+
+      const createData = await createRes.json();
+      if (!createRes.ok) throw new Error(createData.error?.message || 'Không thể tạo thư mục Drive');
+      return createData.id;
+    }
+
+    async function uploadFileToDrive(fileBlob, fileName, mimeType, folderId) {
+      const metadata = { name: fileName, parents: [folderId] };
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+      form.append('file', fileBlob);
+
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${googleAccessToken}` },
+        body: form
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error?.message || 'Lỗi upload file lên Drive');
+      }
+      return await res.json();
+    }
+
+    // Đồng bộ trọn bộ 1 máy vào: Quản Lý Máy Tính -> [Dòng máy] -> [Tên người dùng]
+    async function syncMachineToGoogleDrive(userName, brand, description, newFiles, existingUrls) {
+      if (!googleAccessToken) return;
+
+      const progressEl = document.getElementById('sync-progress');
+      progressEl.textContent = '☁️ Đang tạo thư mục trên Google Drive...';
+
+      // 1. Thư mục gốc "Quản Lý Máy Tính"
+      const rootFolderId = await getOrCreateDriveFolder(ROOT_DRIVE_FOLDER);
+
+      // 2. Thư mục theo dòng máy (Dell, HP, ASUS, Khác)
+      const brandFolderId = await getOrCreateDriveFolder(brand, rootFolderId);
+
+      // 3. Thư mục riêng cho máy của người dùng
+      const safeUserFolder = userName.replace(/[\\/:*?"<>|]/g, '-').trim();
+      const machineFolderId = await getOrCreateDriveFolder(safeUserFolder, brandFolderId);
+
+      // 4. Tạo file text thông tin cấu hình
+      progressEl.textContent = '☁️ Đang lưu file thông tin lên Drive...';
+      const infoContent = [
+        `NGƯỜI SỬ DỤNG: ${userName}`,
+        `DÒNG MÁY: ${brand}`,
+        `THỜI GIAN ĐỒNG BỘ: ${new Date().toLocaleString('vi-VN')}`,
+        `----------------------------------------`,
+        `MÔ TẢ / CẤU HÌNH:`,
+        description || '(Không có mô tả)'
+      ].join('\n');
+
+      const txtBlob = new Blob([infoContent], { type: 'text/plain;charset=utf-8' });
+      await uploadFileToDrive(txtBlob, 'thong-tin-may.txt', 'text/plain', machineFolderId);
+
+      // 5. Upload các ảnh mới chụp / chọn lên thư mục máy đó
+      for (let i = 0; i < newFiles.length; i++) {
+        progressEl.textContent = `☁️ Đang tải ảnh ${i + 1}/${newFiles.length} lên Drive...`;
+        const file = newFiles[i];
+        const ext = file.name.split('.').pop() || 'jpg';
+        const imgName = `anh-thong-so-${Date.now()}-${i + 1}.${ext}`;
+        await uploadFileToDrive(file, imgName, file.type || 'image/jpeg', machineFolderId);
+      }
+
+      progressEl.textContent = '';
+    }
+
+    // =========================================================
+    // 4. XỬ LÝ CHỌN ẢNH & CHỤP CAMERA
     // =========================================================
     document.getElementById('gallery-input').addEventListener('change', handleFileSelect);
     document.getElementById('camera-input').addEventListener('change', handleFileSelect);
@@ -293,7 +432,7 @@
     function handleFileSelect(e) {
       const files = Array.from(e.target.files);
       selectedNewFiles.push(...files);
-      e.target.value = ''; // Reset input để có thể chụp/chọn tiếp
+      e.target.value = '';
       renderPreviews();
     }
 
@@ -301,7 +440,6 @@
       const container = document.getElementById('preview-list');
       container.innerHTML = '';
 
-      // Hiển thị ảnh cũ (nếu đang ở chế độ Sửa)
       existingImageUrls.forEach((url, index) => {
         const div = document.createElement('div');
         div.className = 'preview-item';
@@ -309,7 +447,6 @@
         container.appendChild(div);
       });
 
-      // Hiển thị ảnh mới vừa chọn/chụp
       selectedNewFiles.forEach((file, index) => {
         const url = URL.createObjectURL(file);
         const div = document.createElement('div');
@@ -329,8 +466,7 @@
       renderPreviews();
     }
 
-    // Upload danh sách file mới lên Supabase Storage
-    async function uploadImagesToStorage() {
+    async function uploadImagesToSupabase() {
       const uploadedUrls = [];
       for (const file of selectedNewFiles) {
         const fileExt = file.name.split('.').pop() || 'jpg';
@@ -341,8 +477,7 @@
           .upload(fileName, file);
 
         if (error) {
-          console.error('Lỗi upload ảnh:', error);
-          alert('Không thể tải lên 1 ảnh: ' + error.message);
+          alert('Không thể tải lên Supabase 1 ảnh: ' + error.message);
           continue;
         }
 
@@ -353,7 +488,7 @@
     }
 
     // =========================================================
-    // 4. CRUD: THÊM, ĐỌC, SỬA, XÓA DỮ LIỆU
+    // 5. CRUD SUPABASE + ĐỒNG BỘ GOOGLE DRIVE
     // =========================================================
     async function fetchComputers() {
       document.getElementById('loading-text').style.display = 'block';
@@ -371,12 +506,12 @@
       renderList();
     }
 
-    // Xử lý Submit Form (Thêm mới hoặc Cập nhật)
     document.getElementById('computer-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitBtn = document.getElementById('submit-btn');
+      const progressEl = document.getElementById('sync-progress');
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Đang lưu & tải ảnh...';
+      submitBtn.textContent = 'Đang xử lý...';
 
       try {
         const editId = document.getElementById('edit-id').value;
@@ -384,19 +519,19 @@
         const brand = document.getElementById('brand').value;
         const description = document.getElementById('description').value.trim();
 
-        // Upload các ảnh mới (nếu có)
-        const newUrls = await uploadImagesToStorage();
+        // 1. Lưu ảnh vào Supabase Storage
+        progressEl.textContent = 'Đang lưu dữ liệu lên hệ thống...';
+        const newUrls = await uploadImagesToSupabase();
         const finalImages = [...existingImageUrls, ...newUrls];
 
+        // 2. Lưu thông tin vào Database Supabase
         if (editId) {
-          // Cập nhật bản ghi
           const { error } = await supabaseClient
             .from('computers')
             .update({ user_name: userName, brand, description, images: finalImages })
             .eq('id', editId);
           if (error) throw error;
         } else {
-          // Thêm mới bản ghi
           const { error } = await supabaseClient
             .from('computers')
             .insert([{
@@ -409,17 +544,25 @@
           if (error) throw error;
         }
 
+        // 3. Tự động đồng bộ vào Google Drive theo thư mục Dòng máy -> Tên người dùng
+        try {
+          await syncMachineToGoogleDrive(userName, brand, description, selectedNewFiles, existingImageUrls);
+        } catch (driveErr) {
+          console.error('Lỗi đồng bộ Drive:', driveErr);
+          alert('Đã lưu vào danh sách web, nhưng đồng bộ Google Drive gặp lỗi: ' + driveErr.message);
+        }
+
         resetForm();
         await fetchComputers();
       } catch (err) {
         alert('Có lỗi xảy ra: ' + err.message);
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Lưu thông tin';
+        submitBtn.textContent = 'Lưu & Đồng bộ Drive';
+        progressEl.textContent = '';
       }
     });
 
-    // Hiển thị danh sách ra giao diện
     function renderList() {
       const keyword = document.getElementById('search-input').value.toLowerCase();
       const listEl = document.getElementById('device-list');
@@ -465,7 +608,6 @@
       });
     }
 
-    // Đổ dữ liệu lên Form để Sửa
     function startEdit(id) {
       const item = allComputers.find(c => c.id === id);
       if (!item) return;
@@ -480,12 +622,11 @@
       renderPreviews();
 
       document.getElementById('form-title').textContent = '✏️ Cập nhật thông tin máy tính';
-      document.getElementById('submit-btn').textContent = 'Cập nhật';
+      document.getElementById('submit-btn').textContent = 'Cập nhật & Đồng bộ Drive';
       document.getElementById('cancel-edit-btn').style.display = 'inline-flex';
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Xóa bản ghi
     async function deleteComputer(id) {
       if (!confirm('Bạn có chắc chắn muốn xóa máy tính này khỏi danh sách?')) return;
 
@@ -497,7 +638,6 @@
       }
     }
 
-    // Reset Form về trạng thái Thêm mới
     function resetForm() {
       document.getElementById('computer-form').reset();
       document.getElementById('edit-id').value = '';
@@ -506,17 +646,15 @@
       renderPreviews();
 
       document.getElementById('form-title').textContent = '➕ Thêm máy tính mới';
-      document.getElementById('submit-btn').textContent = 'Lưu thông tin';
+      document.getElementById('submit-btn').textContent = 'Lưu & Đồng bộ Drive';
       document.getElementById('cancel-edit-btn').style.display = 'none';
     }
 
-    // Phóng to ảnh khi bấm vào
     function openLightbox(url) {
       document.getElementById('lightbox-img').src = url;
       document.getElementById('lightbox').style.display = 'flex';
     }
 
-    // Chống XSS cơ bản
     function escapeHtml(text) {
       const div = document.createElement('div');
       div.textContent = text;
