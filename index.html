@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý Thiết Bị Máy Tính</title>
+  <!-- Import Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
+
+    /* Header */
+    header {
+      background: var(--card);
+      padding: 14px 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { font-size: 1.2rem; color: var(--primary); }
+    .user-info { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+    .user-info img { width: 32px; height: 32px; border-radius: 50%; }
+
+    /* Buttons */
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px;
+      font-weight: 600; font-size: 0.95rem; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-warning { background: #fef3c7; color: var(--warning); padding: 6px 12px; font-size: 0.85rem; }
+    .btn-danger { background: #fee2e2; color: var(--danger); padding: 6px 12px; font-size: 0.85rem; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Login Screen */
+    #login-screen {
+      max-width: 400px; margin: 100px auto; background: var(--card);
+      padding: 32px; border-radius: 16px; text-align: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    }
+    #login-screen h2 { margin-bottom: 10px; }
+    #login-screen p { color: var(--muted); margin-bottom: 24px; font-size: 0.95rem; }
+
+    /* Main Container */
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+
+    /* Form Box */
+    .form-card {
+      background: var(--card); padding: 20px; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 28px;
+    }
+    .form-card h2 { font-size: 1.1rem; margin-bottom: 16px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 0.9rem; font-weight: 600; color: #334155; }
+    input[type="text"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.95rem; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+
+    /* Upload & Camera buttons */
+    .media-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .file-btn {
+      background: #eff6ff; color: var(--primary); border: 1px dashed var(--primary);
+      padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    }
+    .preview-list { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .preview-item { position: relative; width: 76px; height: 76px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+    .preview-item img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-item span {
+      position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.7);
+      color: white; width: 20px; height: 20px; border-radius: 50%;
+      font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* Search & Filter bar */
+    .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .toolbar input { flex: 1; min-width: 200px; background: var(--card); }
+
+    /* Computer List Grid (Responsive Desktop & Mobile) */
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .device-card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; flex-direction: column; justify-content: space-between;
+      border: 1px solid var(--border);
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .user-title { font-weight: 700; font-size: 1.05rem; }
+    .badge {
+      padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 700;
+      background: #e0e7ff; color: #3730a3;
+    }
+    .desc { font-size: 0.9rem; color: #475569; margin-bottom: 12px; white-space: pre-line; }
+    .card-images { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+    .card-images img {
+      width: 72px; height: 72px; object-fit: cover; border-radius: 8px;
+      border: 1px solid var(--border); flex-shrink: 0; cursor: zoom-in;
+    }
+    .card-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .date-text { font-size: 0.78rem; color: var(--muted); }
+    .card-actions { display: flex; gap: 8px; }
+
+    /* Image Lightbox Modal */
+    #lightbox {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      z-index: 999; align-items: center; justify-content: center; padding: 20px;
+    }
+    #lightbox img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
+
+    /* Responsive Mobile */
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      header h1 { font-size: 1rem; }
+      .user-email { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Màn hình đăng nhập -->
+  <div id="login-screen">
+    <h2>💻 Quản Lý Máy Tính</h2>
+    <p>Đăng nhập bằng tài khoản Google để đồng bộ và quản lý danh sách thiết bị của bạn.</p>
+    <button class="btn-primary" style="width: 100%;" onclick="signInWithGoogle()">
+      Đăng nhập với Google
+    </button>
+  </div>
+
+  <!-- Giao diện chính sau khi đăng nhập -->
+  <div id="app-screen" style="display: none;">
+    <header>
+      <h1>💻 Quản Lý Máy Tính</h1>
+      <div class="user-info">
+        <img id="user-avatar" src="" alt="Avatar" />
+        <span id="user-email" class="user-email"></span>
+        <button class="btn-outline" style="padding: 6px 12px; font-size: 0.85rem;" onclick="signOut()">Đăng xuất</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- Form Thêm / Sửa -->
+      <div class="form-card">
+        <h2 id="form-title">➕ Thêm máy tính mới</h2>
+        <form id="computer-form">
+          <input type="hidden" id="edit-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="user-name">Tên người sử dụng *</label>
+              <input type="text" id="user-name" placeholder="Ví dụ: Nguyễn Văn A - Phòng Kế Toán" required />
+            </div>
+
+            <div class="form-group">
+              <label for="brand">Loại máy *</label>
+              <select id="brand" required>
+                <option value="Dell">Dell</option>
+                <option value="HP">HP</option>
+                <option value="ASUS">ASUS</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label for="description">Mô tả ngắn / Cấu hình</label>
+              <textarea id="description" rows="2" placeholder="Ví dụ: Core i5 Gen 12, RAM 16GB, SSD 512GB, Serial: ABC123..."></textarea>
+            </div>
+
+            <div class="form-group full">
+              <label>Ảnh thông số / Tem máy (Chọn nhiều ảnh hoặc chụp trực tiếp)</label>
+              <div class="media-actions">
+                <!-- Chọn nhiều ảnh từ thư viện -->
+                <label class="file-btn">
+                  🖼️ Chọn ảnh từ máy
+                  <input type="file" id="gallery-input" accept="image/*" multiple hidden />
+                </label>
+
+                <!-- Mở camera trực tiếp trên điện thoại / webcam -->
+                <label class="file-btn">
+                  📷 Chụp ảnh Camera
+                  <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
+                </label>
+              </div>
+              <!-- Khu vực xem trước ảnh -->
+              <div class="preview-list" id="preview-list"></div>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; margin-top: 8px;">
+            <button type="submit" class="btn-primary" id="submit-btn">Lưu thông tin</button>
+            <button type="button" class="btn-outline" id="cancel-edit-btn" style="display: none;" onclick="resetForm()">Hủy sửa</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Thanh tìm kiếm -->
+      <div class="toolbar">
+        <input type="text" id="search-input" placeholder="🔍 Tìm theo tên người dùng, hãng máy hoặc mô tả..." oninput="renderList()" />
+      </div>
+
+      <!-- Danh sách máy tính -->
+      <div id="loading-text" style="text-align: center; color: var(--muted); padding: 20px;">Đang tải dữ liệu...</div>
+      <div class="device-grid" id="device-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal phóng to ảnh -->
+  <div id="lightbox" onclick="this.style.display='none'">
+    <img id="lightbox-img" src="" alt="Phóng to" />
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CẤU HÌNH SUPABASE (THAY THÔNG TIN CỦA BẠN VÀO ĐÂY)
+    // =========================================================
+    const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const BUCKET_NAME = 'computer-images';
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Biến toàn cục
+    let currentUser = null;
+    let allComputers = [];
+    let existingImageUrls = []; // Ảnh cũ đã lưu trên Supabase (khi Sửa)
+    let selectedNewFiles = [];  // File ảnh mới chọn từ máy hoặc chụp từ camera
+
+    // =========================================================
+    // 2. XÁC THỰC GOOGLE (AUTH)
+    // =========================================================
+    async function signInWithGoogle() {
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + window.location.pathname
+        }
+      });
+      if (error) alert('Lỗi đăng nhập: ' + error.message);
+    }
+
+    async function signOut() {
+      await supabaseClient.auth.signOut();
+      window.location.reload();
+    }
+
+    // Lắng nghe trạng thái đăng nhập
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (session && session.user) {
+        currentUser = session.user;
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'block';
+        document.getElementById('user-email').textContent = currentUser.email;
+        document.getElementById('user-avatar').src = currentUser.user_metadata.avatar_url || 'https://via.placeholder.com/32';
+        fetchComputers();
+      } else {
+        document.getElementById('login-screen').style.display = 'block';
+        document.getElementById('app-screen').style.display = 'none';
+      }
+    });
+
+    // =========================================================
+    // 3. XỬ LÝ CHỌN ẢNH & CHỤP CAMERA
+    // =========================================================
+    document.getElementById('gallery-input').addEventListener('change', handleFileSelect);
+    document.getElementById('camera-input').addEventListener('change', handleFileSelect);
+
+    function handleFileSelect(e) {
+      const files = Array.from(e.target.files);
+      selectedNewFiles.push(...files);
+      e.target.value = ''; // Reset input để có thể chụp/chọn tiếp
+      renderPreviews();
+    }
+
+    function renderPreviews() {
+      const container = document.getElementById('preview-list');
+      container.innerHTML = '';
+
+      // Hiển thị ảnh cũ (nếu đang ở chế độ Sửa)
+      existingImageUrls.forEach((url, index) => {
+        const div = document.createElement('div');
+        div.className = 'preview-item';
+        div.innerHTML = `<img src="${url}" /><span onclick="removeExistingImage(${index})">✕</span>`;
+        container.appendChild(div);
+      });
+
+      // Hiển thị ảnh mới vừa chọn/chụp
+      selectedNewFiles.forEach((file, index) => {
+        const url = URL.createObjectURL(file);
+        const div = document.createElement('div');
+        div.className = 'preview-item';
+        div.innerHTML = `<img src="${url}" /><span onclick="removeNewFile(${index})">✕</span>`;
+        container.appendChild(div);
+      });
+    }
+
+    function removeExistingImage(index) {
+      existingImageUrls.splice(index, 1);
+      renderPreviews();
+    }
+
+    function removeNewFile(index) {
+      selectedNewFiles.splice(index, 1);
+      renderPreviews();
+    }
+
+    // Upload danh sách file mới lên Supabase Storage
+    async function uploadImagesToStorage() {
+      const uploadedUrls = [];
+      for (const file of selectedNewFiles) {
+        const fileExt = file.name.split('.').pop() || 'jpg';
+        const fileName = `${currentUser.id}/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+
+        const { error } = await supabaseClient.storage
+          .from(BUCKET_NAME)
+          .upload(fileName, file);
+
+        if (error) {
+          console.error('Lỗi upload ảnh:', error);
+          alert('Không thể tải lên 1 ảnh: ' + error.message);
+          continue;
+        }
+
+        const { data } = supabaseClient.storage.from(BUCKET_NAME).getPublicUrl(fileName);
+        uploadedUrls.push(data.publicUrl);
+      }
+      return uploadedUrls;
+    }
+
+    // =========================================================
+    // 4. CRUD: THÊM, ĐỌC, SỬA, XÓA DỮ LIỆU
+    // =========================================================
+    async function fetchComputers() {
+      document.getElementById('loading-text').style.display = 'block';
+      const { data, error } = await supabaseClient
+        .from('computers')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      document.getElementById('loading-text').style.display = 'none';
+      if (error) {
+        alert('Lỗi tải danh sách: ' + error.message);
+        return;
+      }
+      allComputers = data || [];
+      renderList();
+    }
+
+    // Xử lý Submit Form (Thêm mới hoặc Cập nhật)
+    document.getElementById('computer-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Đang lưu & tải ảnh...';
+
+      try {
+        const editId = document.getElementById('edit-id').value;
+        const userName = document.getElementById('user-name').value.trim();
+        const brand = document.getElementById('brand').value;
+        const description = document.getElementById('description').value.trim();
+
+        // Upload các ảnh mới (nếu có)
+        const newUrls = await uploadImagesToStorage();
+        const finalImages = [...existingImageUrls, ...newUrls];
+
+        if (editId) {
+          // Cập nhật bản ghi
+          const { error } = await supabaseClient
+            .from('computers')
+            .update({ user_name: userName, brand, description, images: finalImages })
+            .eq('id', editId);
+          if (error) throw error;
+        } else {
+          // Thêm mới bản ghi
+          const { error } = await supabaseClient
+            .from('computers')
+            .insert([{
+              user_id: currentUser.id,
+              user_name: userName,
+              brand,
+              description,
+              images: finalImages
+            }]);
+          if (error) throw error;
+        }
+
+        resetForm();
+        await fetchComputers();
+      } catch (err) {
+        alert('Có lỗi xảy ra: ' + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Lưu thông tin';
+      }
+    });
+
+    // Hiển thị danh sách ra giao diện
+    function renderList() {
+      const keyword = document.getElementById('search-input').value.toLowerCase();
+      const listEl = document.getElementById('device-list');
+      listEl.innerHTML = '';
+
+      const filtered = allComputers.filter(item =>
+        item.user_name.toLowerCase().includes(keyword) ||
+        item.brand.toLowerCase().includes(keyword) ||
+        (item.description && item.description.toLowerCase().includes(keyword))
+      );
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p style="color: var(--muted); grid-column: 1/-1; text-align: center;">Chưa có dữ liệu máy tính nào.</p>';
+        return;
+      }
+
+      filtered.forEach(item => {
+        const dateStr = new Date(item.created_at).toLocaleDateString('vi-VN');
+        const imagesHtml = (item.images && item.images.length > 0)
+          ? `<div class="card-images">${item.images.map(img => `<img src="${img}" onclick="openLightbox('${img}')" alt="Thông số" />`).join('')}</div>`
+          : '';
+
+        const card = document.createElement('div');
+        card.className = 'device-card';
+        card.innerHTML = `
+          <div>
+            <div class="card-header">
+              <div class="user-title">${escapeHtml(item.user_name)}</div>
+              <span class="badge">${escapeHtml(item.brand)}</span>
+            </div>
+            <div class="desc">${escapeHtml(item.description || 'Không có mô tả')}</div>
+            ${imagesHtml}
+          </div>
+          <div class="card-footer">
+            <span class="date-text">Ngày lưu: ${dateStr}</span>
+            <div class="card-actions">
+              <button class="btn-warning" onclick="startEdit('${item.id}')">Sửa</button>
+              <button class="btn-danger" onclick="deleteComputer('${item.id}')">Xóa</button>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    // Đổ dữ liệu lên Form để Sửa
+    function startEdit(id) {
+      const item = allComputers.find(c => c.id === id);
+      if (!item) return;
+
+      document.getElementById('edit-id').value = item.id;
+      document.getElementById('user-name').value = item.user_name;
+      document.getElementById('brand').value = item.brand;
+      document.getElementById('description').value = item.description || '';
+
+      existingImageUrls = [...(item.images || [])];
+      selectedNewFiles = [];
+      renderPreviews();
+
+      document.getElementById('form-title').textContent = '✏️ Cập nhật thông tin máy tính';
+      document.getElementById('submit-btn').textContent = 'Cập nhật';
+      document.getElementById('cancel-edit-btn').style.display = 'inline-flex';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Xóa bản ghi
+    async function deleteComputer(id) {
+      if (!confirm('Bạn có chắc chắn muốn xóa máy tính này khỏi danh sách?')) return;
+
+      const { error } = await supabaseClient.from('computers').delete().eq('id', id);
+      if (error) {
+        alert('Lỗi khi xóa: ' + error.message);
+      } else {
+        await fetchComputers();
+      }
+    }
+
+    // Reset Form về trạng thái Thêm mới
+    function resetForm() {
+      document.getElementById('computer-form').reset();
+      document.getElementById('edit-id').value = '';
+      existingImageUrls = [];
+      selectedNewFiles = [];
+      renderPreviews();
+
+      document.getElementById('form-title').textContent = '➕ Thêm máy tính mới';
+      document.getElementById('submit-btn').textContent = 'Lưu thông tin';
+      document.getElementById('cancel-edit-btn').style.display = 'none';
+    }
+
+    // Phóng to ảnh khi bấm vào
+    function openLightbox(url) {
+      document.getElementById('lightbox-img').src = url;
+      document.getElementById('lightbox').style.display = 'flex';
+    }
+
+    // Chống XSS cơ bản
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
